@@ -21,7 +21,7 @@
 @media (prefers-color-scheme: dark){:root{--bg:#161922;--paper:#1f2330;--fg:#e8e9ee;--muted:#a3a9b8;--line:#333948;--accent:#8ea4e6;--accent-soft:#273252;--c1:#9d8ff0;--c2:#6ec68a;--c3:#e2b35b;--hl:#ea8a73;--hl-soft:#3a2622;--num:#4a3f17;--num-fg:#ffe08a;color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;scroll-padding-top:112px}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--toph,140px) + 10px)}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15.5px;line-height:1.6;min-height:100vh}
 .top{position:sticky;top:0;z-index:30;background:var(--paper);border-bottom:1px solid var(--line);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 .bar{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 0 0}
@@ -38,6 +38,14 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);
 .chips::-webkit-scrollbar{display:none}
 .chips a{flex:none;font-size:12.5px;text-decoration:none;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .chips a:hover,.chips a:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
+.chips a.cur{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:700}
+.chips{padding-bottom:6px}
+.where{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:8px;padding-bottom:7px;font-size:12px;color:var(--muted)}
+.where .now{font-weight:700;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.where .cnt{white-space:nowrap;font-variant-numeric:tabular-nums}
+.where .track{flex:1;min-width:40px;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.where .fill{display:block;height:100%;width:0;background:var(--accent);border-radius:999px}
+.sec.cur{box-shadow:0 0 0 2px var(--cc,var(--accent));border-color:var(--cc,var(--accent))}
 .wrap{max-width:860px;margin:0 auto;padding-block:16px 60px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 .intro{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:14px}
 .intro b{color:var(--accent)}
@@ -74,7 +82,7 @@ dialog::backdrop{background:rgba(10,12,20,.55)}
 </style>
 </head>
 <body>
-<div class="top">
+<div class="top" id="top">
   <div class="bar">
     <div class="brand">CPPG 벼락치기<small>BTS의 CPPG 스터디</small></div>
     <button class="menubtn" id="menuBtn" aria-haspopup="dialog">☰ 학습 도구</button>
@@ -84,6 +92,7 @@ dialog::backdrop{background:rgba(10,12,20,.55)}
     <button class="tab" role="tab" id="tab-b" aria-controls="panel-b" aria-selected="false" tabindex="-1">② 출제기준 보완<span>1·4·5과목 과락 방어</span></button>
   </div>
   <nav class="chips" id="chips" aria-label="섹션 바로가기"></nav>
+  <div class="where" aria-live="off"><span class="now" id="now"></span><span class="track" aria-hidden="true"><span class="fill" id="fill"></span></span><span class="cnt" id="cnt"></span></div>
 </div>
 
 <main class="wrap">
@@ -232,12 +241,33 @@ for(const key of ['a','b']){
   document.getElementById('panel-'+key).innerHTML=`<div class="intro">${d.intro}</div>`+d.secs.map((s,n)=>
     `<section class="sec${s.hot?' hot':''}" id="${key}${n}"><h2><span class="no">${key==='a'?n:String.fromCharCode(65+n)}</span>${s.t}${s.tag?`<span class="tag">${s.tag}</span>`:''}</h2><ul>${s.i.map(li).join('')}</ul></section>`).join('');
 }
+// 현재 위치 표시: 보고 있는 섹션의 칩·카드 강조 + 진행 막대(멈춰 있어도 유지)
+let cur='a',last=-1,tick=false;
+const topEl=document.getElementById('top'),chipsEl=document.getElementById('chips');
+function spy(){
+  tick=false;
+  const hh=topEl.offsetHeight;document.documentElement.style.setProperty('--toph',hh+'px');
+  const secs=[...document.querySelectorAll('#panel-'+cur+' .sec')];if(!secs.length)return;
+  const doc=document.documentElement,max=doc.scrollHeight-innerHeight;
+  let n=0;
+  secs.forEach((el,i)=>{if(el.getBoundingClientRect().top<=hh+60)n=i;});
+  if(max>0&&scrollY>=max-2)n=secs.length-1;
+  const pct=max>0?Math.min(100,Math.max(0,scrollY/max*100)):100;document.getElementById('fill').style.width=pct+'%';document.getElementById('cnt').textContent=Math.round(pct)+'%';
+  if(n===last)return;last=n;
+  secs.forEach((el,i)=>el.classList.toggle('cur',i===n));
+  [...chipsEl.children].forEach((c,i)=>{c.classList.toggle('cur',i===n);if(i===n)c.setAttribute('aria-current','true');else c.removeAttribute('aria-current');});
+  const c=chipsEl.children[n];if(c)chipsEl.scrollLeft=c.offsetLeft-chipsEl.offsetLeft-(chipsEl.clientWidth-c.offsetWidth)/2;
+  document.getElementById('now').textContent='지금: '+DATA[cur].secs[n].t;
+}
+const req=()=>{if(!tick){tick=true;requestAnimationFrame(spy);}};
+addEventListener('scroll',req,{passive:true});addEventListener('resize',()=>{last=-1;req();});
 const tabs={a:document.getElementById('tab-a'),b:document.getElementById('tab-b')};
 function show(key,keepScroll){
   for(const k of ['a','b']){const on=k===key;tabs[k].setAttribute('aria-selected',on);tabs[k].tabIndex=on?0:-1;document.getElementById('panel-'+k).hidden=!on;}
   document.getElementById('chips').innerHTML=DATA[key].secs.map((s,n)=>`<a href="#${key}${n}">${s.k}</a>`).join('');
   try{localStorage.setItem('cram-tab',key)}catch(e){}
-  if(!keepScroll)window.scrollTo(0,0);
+  if(!keepScroll)window.scrollTo({top:0,behavior:'instant'});
+  cur=key;last=-1;spy();
 }
 for(const k of ['a','b']){
   tabs[k].onclick=()=>show(k);
@@ -248,6 +278,7 @@ const h=location.hash.slice(1);
 if(/^[ab]\d+$/.test(h))start=h[0];else{try{start=localStorage.getItem('cram-tab')==='b'?'b':'a'}catch(e){}}
 show(start,true);
 if(/^[ab]\d+$/.test(h))document.getElementById(h)?.scrollIntoView();
+addEventListener('load',()=>{last=-1;spy();});
 
 const menu=document.getElementById('menu');
 document.getElementById('menuBtn').onclick=()=>menu.showModal?menu.showModal():menu.setAttribute('open','');

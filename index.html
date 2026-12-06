@@ -21,9 +21,12 @@
 @media (prefers-color-scheme: dark){:root{--bg:#161922;--paper:#1f2330;--fg:#e8e9ee;--muted:#a3a9b8;--line:#333948;--accent:#8ea4e6;--accent-soft:#273252;--c1:#9d8ff0;--c2:#6ec68a;--c3:#e2b35b;--hl:#ea8a73;--hl-soft:#3a2622;--num:#4a3f17;--num-fg:#ffe08a;color-scheme:dark}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth;scroll-padding-top:calc(var(--toph,140px) + 10px)}
+html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15.5px;line-height:1.6;min-height:100vh}
-.top{position:sticky;top:0;z-index:30;background:var(--paper);border-bottom:1px solid var(--line);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.top{position:fixed;top:0;left:0;right:0;z-index:30;padding-top:env(safe-area-inset-top,0px);background:var(--paper);border-bottom:1px solid var(--line);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.fold{overflow:hidden;max-height:140px;transition:max-height .2s ease}
+.top.mini .fold{max-height:0;visibility:hidden}
+.top.mini .chips{padding-top:6px}
 .bar{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:8px 0 0}
 .brand{font-family:var(--font-display);font-weight:700;font-size:17px;color:var(--accent);margin-right:auto;white-space:nowrap}
 .brand small{font-family:var(--font-body);font-weight:500;font-size:12px;color:var(--muted);margin-left:6px}
@@ -46,7 +49,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-body);
 .where .track{flex:1;min-width:40px;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
 .where .fill{display:block;height:100%;width:0;background:var(--accent);border-radius:999px}
 .sec.cur{box-shadow:0 0 0 2px var(--cc,var(--accent));border-color:var(--cc,var(--accent))}
-.wrap{max-width:860px;margin:0 auto;padding-block:16px 60px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto;padding-block:calc(var(--fullh,150px) + 14px) 60px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
 .intro{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:14px}
 .intro b{color:var(--accent)}
 .sec{background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--cc,var(--accent));border-radius:12px;padding:14px 16px 12px;margin-bottom:12px}
@@ -77,12 +80,13 @@ dialog::backdrop{background:rgba(10,12,20,.55)}
 .install button{font:inherit;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer}
 .ios{font-size:13px;color:var(--muted);margin:10px 0 0}
 @media (max-width:480px){body{font-size:15px}.brand small{display:none}.sec{padding:12px 12px 10px}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media print{.top,dialog{display:none}.panel{display:block!important}.sec{break-inside:avoid}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.fold{transition:none}}
+@media print{.top,dialog{display:none}.wrap{padding-top:0}.panel{display:block!important}.sec{break-inside:avoid}}
 </style>
 </head>
 <body>
 <div class="top" id="top">
+  <div class="fold" id="fold">
   <div class="bar">
     <div class="brand">CPPG 벼락치기<small>BTS의 CPPG 스터디</small></div>
     <button class="menubtn" id="menuBtn" aria-haspopup="dialog">☰ 학습 도구</button>
@@ -90,6 +94,7 @@ dialog::backdrop{background:rgba(10,12,20,.55)}
   <div class="tabs" role="tablist" aria-label="요약 선택">
     <button class="tab" role="tab" id="tab-a" aria-controls="panel-a" aria-selected="true">① 핵심 요약<span>법 숫자·기한·2026 개정</span></button>
     <button class="tab" role="tab" id="tab-b" aria-controls="panel-b" aria-selected="false" tabindex="-1">② 출제기준 보완<span>1·4·5과목 과락 방어</span></button>
+  </div>
   </div>
   <nav class="chips" id="chips" aria-label="섹션 바로가기"></nav>
   <div class="where" aria-live="off"><span class="now" id="now"></span><span class="track" aria-hidden="true"><span class="fill" id="fill"></span></span><span class="cnt" id="cnt"></span></div>
@@ -246,7 +251,7 @@ let cur='a',last=-1,tick=false;
 const topEl=document.getElementById('top'),chipsEl=document.getElementById('chips');
 function spy(){
   tick=false;
-  const hh=topEl.offsetHeight;document.documentElement.style.setProperty('--toph',hh+'px');
+  const hh=topEl.getBoundingClientRect().bottom;
   const secs=[...document.querySelectorAll('#panel-'+cur+' .sec')];if(!secs.length)return;
   const doc=document.documentElement,max=doc.scrollHeight-innerHeight;
   let n=0;
@@ -259,26 +264,39 @@ function spy(){
   const c=chipsEl.children[n];if(c)chipsEl.scrollLeft=c.offsetLeft-chipsEl.offsetLeft-(chipsEl.clientWidth-c.offsetWidth)/2;
   document.getElementById('now').textContent='지금: '+DATA[cur].secs[n].t;
 }
-const req=()=>{if(!tick){tick=true;requestAnimationFrame(spy);}};
-addEventListener('scroll',req,{passive:true});addEventListener('resize',()=>{last=-1;req();});
+// 상단 접기: 아래로 스크롤하면 제목·탭을 접고 위치 표시(칩·진행 막대)만 남김. 위로 스크롤하거나 맨 위면 다시 펼침
+const foldEl=document.getElementById('fold');let fullH=0,foldH=0,prevY=scrollY;
+function measure(){const was=topEl.classList.contains('mini');topEl.classList.remove('mini');foldEl.style.transition='none';
+  foldH=foldEl.offsetHeight;fullH=topEl.offsetHeight;document.documentElement.style.setProperty('--fullh',fullH+'px');
+  topEl.classList.toggle('mini',was);void foldEl.offsetHeight;foldEl.style.transition='';}
+function setMini(on){if(topEl.classList.contains('mini')!==on){topEl.classList.toggle('mini',on);setTimeout(()=>{last=-1;spy();},230);}}
+function dir(){const y=scrollY;if(y<40)setMini(false);else if(y>prevY+4&&y>foldH)setMini(true);else if(y<prevY-4)setMini(false);prevY=y;}
+chipsEl.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();
+  const el=document.getElementById(a.getAttribute('href').slice(1));if(!el)return;
+  const abs=el.getBoundingClientRect().top+scrollY,safe=fullH-foldH; // safe = 접힌 상태 높이
+  const down=abs-fullH>scrollY;window.scrollTo({top:Math.max(0,abs-(down?safe:fullH)-10)});});
+const req=()=>{dir();if(!tick){tick=true;requestAnimationFrame(spy);}};
+addEventListener('scroll',req,{passive:true});addEventListener('resize',()=>{measure();last=-1;req();});
 const tabs={a:document.getElementById('tab-a'),b:document.getElementById('tab-b')};
 function show(key,keepScroll){
   for(const k of ['a','b']){const on=k===key;tabs[k].setAttribute('aria-selected',on);tabs[k].tabIndex=on?0:-1;document.getElementById('panel-'+k).hidden=!on;}
   document.getElementById('chips').innerHTML=DATA[key].secs.map((s,n)=>`<a href="#${key}${n}">${s.k}</a>`).join('');
   try{localStorage.setItem('cram-tab',key)}catch(e){}
-  if(!keepScroll)window.scrollTo({top:0,behavior:'instant'});
+  if(!keepScroll){window.scrollTo({top:0,behavior:'instant'});prevY=0;topEl.classList.remove('mini');}
   cur=key;last=-1;spy();
 }
 for(const k of ['a','b']){
   tabs[k].onclick=()=>show(k);
   tabs[k].onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const o=k==='a'?'b':'a';show(o);tabs[o].focus();}};
 }
+measure();
 let start='a';
 const h=location.hash.slice(1);
 if(/^[ab]\d+$/.test(h))start=h[0];else{try{start=localStorage.getItem('cram-tab')==='b'?'b':'a'}catch(e){}}
 show(start,true);
-if(/^[ab]\d+$/.test(h))document.getElementById(h)?.scrollIntoView();
-addEventListener('load',()=>{last=-1;spy();});
+if(/^[ab]\d+$/.test(h)){const el=document.getElementById(h);if(el)window.scrollTo({top:Math.max(0,el.getBoundingClientRect().top+scrollY-fullH-10),behavior:'instant'});}
+addEventListener('load',()=>{measure();last=-1;spy();});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{measure();last=-1;spy();});
 
 const menu=document.getElementById('menu');
 document.getElementById('menuBtn').onclick=()=>menu.showModal?menu.showModal():menu.setAttribute('open','');
